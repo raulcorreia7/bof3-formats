@@ -4,7 +4,9 @@ project(Formats VERSION 0.1.0 LANGUAGES C CXX)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
-find_package(Sdk CONFIG REQUIRED)
+if(NOT TARGET sdk::sdk)
+    find_package(Sdk CONFIG REQUIRED)
+endif()
 
 add_library(formats_memcard STATIC src/memcard/abi.cpp)
 add_library(formats::memcard ALIAS formats_memcard)
@@ -42,8 +44,9 @@ install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/FormatsConfigVersion.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Formats)
 
+include(CTest)
+
 if(BUILD_TESTING)
-    include(CTest)
     add_executable(formats_memcard_test tests/memcard_test.cpp)
     target_link_libraries(formats_memcard_test PRIVATE formats::memcard)
     set_target_properties(formats_memcard_test PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)

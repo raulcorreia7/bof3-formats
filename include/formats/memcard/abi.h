@@ -91,7 +91,7 @@ typedef struct formats_memcard_write_slot_request
     size_t filename_size;
 } formats_memcard_write_slot_request_t;
 
-typedef struct formats_memcard_api
+typedef struct formats_memcard_api_table
 {
     abi_header_t header;
     abi_status_t (*frame_checksum)(const formats_memcard_checksum_request_t* request,
