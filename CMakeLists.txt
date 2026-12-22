@@ -20,7 +20,19 @@ target_include_directories(formats_memcard PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(formats_memcard PUBLIC sdk::sdk)
-target_compile_options(formats_memcard PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+target_compile_options(
+    formats_memcard
+    PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/W4>
+        $<$<CXX_COMPILER_ID:MSVC>:/WX>
+        $<$<CXX_COMPILER_ID:MSVC>:/EHs-c->
+        $<$<CXX_COMPILER_ID:MSVC>:/GR->
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall>
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wextra>
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Werror>
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-fno-exceptions>
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-fno-rtti>
+)
 
 install(TARGETS formats_memcard EXPORT FormatsTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -50,19 +62,50 @@ if(BUILD_TESTING)
     add_executable(formats_memcard_test tests/memcard_test.cpp)
     target_link_libraries(formats_memcard_test PRIVATE formats::memcard)
     set_target_properties(formats_memcard_test PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
-    target_compile_options(formats_memcard_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+    target_compile_options(
+        formats_memcard_test
+        PRIVATE
+            $<$<CXX_COMPILER_ID:MSVC>:/W4>
+            $<$<CXX_COMPILER_ID:MSVC>:/WX>
+            $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall>
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wextra>
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Werror>
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+    )
     add_test(NAME formats_memcard_test COMMAND formats_memcard_test)
 
     add_executable(formats_memcard_bench benchmarks/memcard_bench.cpp)
     target_link_libraries(formats_memcard_bench PRIVATE formats::memcard)
     set_target_properties(formats_memcard_bench PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
-    target_compile_options(formats_memcard_bench PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+    target_compile_options(
+        formats_memcard_bench
+        PRIVATE
+            $<$<CXX_COMPILER_ID:MSVC>:/W4>
+            $<$<CXX_COMPILER_ID:MSVC>:/WX>
+            $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall>
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wextra>
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Werror>
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>
+    )
     add_test(NAME formats_memcard_bench COMMAND formats_memcard_bench)
 
     add_executable(formats_memcard_c_consumer tests/c_consumer.c)
     target_link_libraries(formats_memcard_c_consumer PRIVATE formats::memcard)
     set_target_properties(formats_memcard_c_consumer PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
-    target_compile_options(formats_memcard_c_consumer PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+    target_compile_options(
+        formats_memcard_c_consumer
+        PRIVATE
+            $<$<C_COMPILER_ID:MSVC>:/W4>
+            $<$<C_COMPILER_ID:MSVC>:/WX>
+            $<$<C_COMPILER_ID:MSVC>:/UNDEBUG>
+            $<$<NOT:$<C_COMPILER_ID:MSVC>>:-Wall>
+            $<$<NOT:$<C_COMPILER_ID:MSVC>>:-Wextra>
+            $<$<NOT:$<C_COMPILER_ID:MSVC>>:-Werror>
+            $<$<NOT:$<C_COMPILER_ID:MSVC>>:-pedantic>
+            $<$<NOT:$<C_COMPILER_ID:MSVC>>:-UNDEBUG>
+    )
     add_test(NAME formats_memcard_c_consumer COMMAND formats_memcard_c_consumer)
 
     find_program(RUSTC_EXECUTABLE rustc)
