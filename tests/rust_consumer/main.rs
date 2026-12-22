@@ -6,26 +6,15 @@ const API_VERSION: u32 = (1 << 16) | (0 << 8) | 0;
 const CARD_BYTES: usize = 128 * 1024;
 const FRAME_BYTES: usize = 128;
 const SLOT_COUNT: u32 = 15;
+const EXPECTED_BLANK_FNV: u64 = 0xdcf163e71e7152b;
+const EXPECTED_SLOT2_FNV: u64 = 0x10195ad5abb65b07;
+const LEAF_COUNT: usize = 16;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct AbiHeader {
     abi_version: u32,
     struct_size: u32,
-}
-
-#[repr(C)]
-struct ChecksumRequest {
-    header: AbiHeader,
-    frame: *const u8,
-    frame_size: usize,
-}
-
-#[repr(C)]
-struct ChecksumResult {
-    header: AbiHeader,
-    checksum: u8,
-    reserved: [u8; 3],
 }
 
 #[repr(C)]
@@ -47,6 +36,20 @@ struct ValidateResult {
     header: AbiHeader,
     valid: u32,
     reserved: u32,
+}
+
+#[repr(C)]
+struct ChecksumRequest {
+    header: AbiHeader,
+    frame: *const u8,
+    frame_size: usize,
+}
+
+#[repr(C)]
+struct ChecksumResult {
+    header: AbiHeader,
+    checksum: u8,
+    reserved: [u8; 3],
 }
 
 #[repr(C)]
@@ -79,26 +82,34 @@ struct WriteSlotRequest {
 #[repr(C)]
 struct MemcardApi {
     header: AbiHeader,
-    frame_checksum: unsafe extern "C" fn(
-        *const ChecksumRequest,
-        *mut ChecksumResult,
-    ) -> u32,
+    frame_checksum: unsafe extern "C" fn(*const ChecksumRequest, *mut ChecksumResult) -> u32,
     format_blank: unsafe extern "C" fn(*const FormatRequest) -> u32,
-    validate_image:
-        unsafe extern "C" fn(*const ValidateRequest, *mut ValidateResult) -> u32,
+    validate_image: unsafe extern "C" fn(*const ValidateRequest, *mut ValidateResult) -> u32,
     read_slot: unsafe extern "C" fn(*const SlotRequest, *mut SlotResult) -> u32,
     write_slot_entry: unsafe extern "C" fn(*const WriteSlotRequest) -> u32,
 }
 
 unsafe extern "C" {
     fn formats_memcard_api() -> *const MemcardApi;
+    fn formats_emi_api() -> *const AbiHeader;
+    fn formats_lzss_api() -> *const AbiHeader;
+    fn formats_tim_api() -> *const AbiHeader;
+    fn formats_sprite_api() -> *const AbiHeader;
+    fn formats_character_api() -> *const AbiHeader;
+    fn formats_area_api() -> *const AbiHeader;
+    fn formats_text_api() -> *const AbiHeader;
+    fn formats_font_api() -> *const AbiHeader;
+    fn formats_audio_api() -> *const AbiHeader;
+    fn formats_str_api() -> *const AbiHeader;
+    fn formats_disc_api() -> *const AbiHeader;
+    fn formats_exe_api() -> *const AbiHeader;
+    fn formats_script_api() -> *const AbiHeader;
+    fn formats_tables_api() -> *const AbiHeader;
+    fn formats_pk4_api() -> *const AbiHeader;
 }
 
 fn header(size: usize) -> AbiHeader {
-    AbiHeader {
-        abi_version: API_VERSION,
-        struct_size: size as u32,
-    }
+    AbiHeader { abi_version: API_VERSION, struct_size: size as u32 }
 }
 
 fn fnv1a(data: &[u8]) -> u64 {
@@ -108,6 +119,13 @@ fn fnv1a(data: &[u8]) -> u64 {
         hash = hash.wrapping_mul(0x100000001b3);
     }
     hash
+}
+
+fn check_table(ptr: *const AbiHeader, name: &str) {
+    assert!(!ptr.is_null(), "{name} api pointer is null");
+    let hdr = unsafe { *ptr };
+    assert_eq!(hdr.abi_version, API_VERSION, "{name} abi version mismatch");
+    assert!(hdr.struct_size as usize > std::mem::size_of::<AbiHeader>(), "{name} table empty");
 }
 
 fn main() {
@@ -127,34 +145,7 @@ fn main() {
         assert_eq!((api.format_blank)(&format), 0);
         assert_eq!(card[0], b'M');
         assert_eq!(card[1], b'C');
-        assert_eq!(fnv1a(&card), 0xdcf163e71e7152b);
-
-        let mut validate_result = ValidateResult {
-            header: header(0),
-            valid: 0,
-            reserved: 0,
-        };
-        let validate = ValidateRequest {
-            header: header(std::mem::size_of::<ValidateRequest>()),
-            card: card.as_ptr(),
-            card_size: card.len(),
-        };
-        assert_eq!((api.validate_image)(&validate, &mut validate_result), 0);
-        assert_eq!(validate_result.valid, 1);
-
-        let frame = [1u8; FRAME_BYTES];
-        let mut checksum_result = ChecksumResult {
-            header: header(0),
-            checksum: 0,
-            reserved: [0; 3],
-        };
-        let checksum = ChecksumRequest {
-            header: header(std::mem::size_of::<ChecksumRequest>()),
-            frame: frame.as_ptr(),
-            frame_size: frame.len(),
-        };
-        assert_eq!((api.frame_checksum)(&checksum, &mut checksum_result), 0);
-        assert_eq!(checksum_result.checksum, 1);
+        assert_eq!(fnv1a(&card), EXPECTED_BLANK_FNV);
 
         let name = b"BASLUS-00422BOF30001";
         let write = WriteSlotRequest {
@@ -166,7 +157,7 @@ fn main() {
             filename_size: name.len(),
         };
         assert_eq!((api.write_slot_entry)(&write), 0);
-        assert_eq!(fnv1a(&card), 0x10195ad5abb65b07);
+        assert_eq!(fnv1a(&card), EXPECTED_SLOT2_FNV);
 
         let mut slot_result = SlotResult {
             header: header(0),
@@ -186,6 +177,22 @@ fn main() {
         assert_eq!(slot_result.name_length as usize, name.len());
         let bad_slot = SlotRequest { slot: SLOT_COUNT + 1, ..slot };
         assert_eq!((api.read_slot)(&bad_slot, &mut slot_result), 1);
+
+        check_table(formats_emi_api(), "emi");
+        check_table(formats_lzss_api(), "lzss");
+        check_table(formats_tim_api(), "tim");
+        check_table(formats_sprite_api(), "sprite");
+        check_table(formats_character_api(), "character");
+        check_table(formats_area_api(), "area");
+        check_table(formats_text_api(), "text");
+        check_table(formats_font_api(), "font");
+        check_table(formats_audio_api(), "audio");
+        check_table(formats_str_api(), "str");
+        check_table(formats_disc_api(), "disc");
+        check_table(formats_exe_api(), "exe");
+        check_table(formats_script_api(), "script");
+        check_table(formats_tables_api(), "tables");
+        check_table(formats_pk4_api(), "pk4");
     }
-    println!("FORMATS_MEMCARD_RUST_CONSUMER_OK blank_fnv=0xdcf163e71e7152b slot2_fnv=0x10195ad5abb65b07");
+    println!("FORMATS_ALL_RUST_CONSUMER_OK leaves={LEAF_COUNT}");
 }

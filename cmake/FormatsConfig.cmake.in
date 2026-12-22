@@ -5,4 +5,32 @@ find_dependency(Sdk CONFIG)
 
 include("${CMAKE_CURRENT_LIST_DIR}/FormatsTargets.cmake")
 
+set(_formats_known_components
+    memcard
+    emi
+    lzss
+    tim
+    sprite
+    character
+    area
+    text
+    font
+    audio
+    str
+    disc
+    exe
+    script
+    tables
+    pk4
+    all)
+
+foreach(_formats_comp ${Formats_FIND_COMPONENTS})
+    if(NOT _formats_comp IN_LIST _formats_known_components)
+        set(Formats_FOUND FALSE)
+        set(Formats_NOT_FOUND_MESSAGE "Unsupported Formats component: ${_formats_comp}")
+        break()
+    endif()
+    set(Formats_${_formats_comp}_FOUND TRUE)
+endforeach()
+
 check_required_components(Formats)
