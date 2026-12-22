@@ -1,0 +1,89 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPRESS: "true"
+      PREFIX_DIR: ${{ github.workspace }}/.prefix
+    steps:
+      - name: Checkout bof3-formats
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: formats
+
+      - name: Checkout bof3-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: raulcorreia7/bof3-core
+          path: core
+
+      - name: Checkout bof3-sdk
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: raulcorreia7/bof3-sdk
+          path: sdk
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache ninja-build g++-14
+          echo "CC=gcc-14" >> "$GITHUB_ENV"
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Restore ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-linux-${{ hashFiles('formats/CMakeLists.txt', 'formats/include/**', 'formats/src/**') }}
+          restore-keys: |
+            ccache-linux-
+
+      - name: Build and install bof3-core and bof3-sdk
+        run: |
+          cmake -S core -B build-core -G Ninja -DCMAKE_INSTALL_PREFIX="$PREFIX_DIR"
+          cmake --install build-core
+          cmake -S sdk -B build-sdk -G Ninja -DCMAKE_PREFIX_PATH="$PREFIX_DIR" -DCMAKE_INSTALL_PREFIX="$PREFIX_DIR"
+          cmake --install build-sdk
+
+      - name: Configure, build, test, and install bof3-formats
+        run: |
+          cmake -S formats -B build-formats -G Ninja \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_PREFIX_PATH="$PREFIX_DIR" \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX_DIR" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build-formats
+          ctest --test-dir build-formats --output-on-failure
+          cmake --install build-formats
+
+      - name: Build and run installed package consumer
+        run: |
+          cmake -S formats/examples/consumer -B build-consumer -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PREFIX_DIR" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build-consumer
+          ./build-consumer/formats_all_consumer
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-linux-${{ hashFiles('formats/CMakeLists.txt', 'formats/include/**', 'formats/src/**') }}
